@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verb Quest – Irregular Verbs Game</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Space+Mono:wght@400;700&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink:      #1a1a2e;
+    --paper:    #f0ede6;
+    --accent:   #e84855;
+    --gold:     #f7b731;
+    --teal:     #2ec4b6;
+    --purple:   #7c5cbf;
+    --card-bg:  #ffffff;
+    --muted:    #6b6b80;
+    --correct:  #27ae60;
+    --wrong:    #e74c3c;
+    --radius:   14px;
+    --shadow:   0 4px 20px rgba(26,26,46,0.12);
+  }
+
+  html, body {
+    height: 100%;
+    font-family: 'Nunito', sans-serif;
+    background: var(--ink);
+    color: var(--ink);
+    overflow-x: hidden;
+  }
+
+  /* ── STARFIELD ── */
+  #stars {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background: var(--ink);
+    overflow: hidden;
+  }
+  .star {
+    position: absolute;
+    border-radius: 50%;
+    background: #fff;
+    animation: twinkle var(--dur, 3s) ease-in-out infinite;
+  }
+  @keyframes twinkle {
+    0%,100% { opacity: 0.15; transform: scale(1); }
+    50%      { opacity: 0.8;  transform: scale(1.4); }
+  }
+
+  /* ── WRAPPER ── */
+  #app {
+    position: relative; z-index: 1;
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px 16px;
+  }
+
+  /* ── SCREENS ── */
+  .screen { display: none; width: 100%; max-width: 640px; }
+  .screen.active { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+
+  /* ── START SCREEN ── */
+  .logo-zone {
+    text-align: center;
+  }
+  .logo-icon { font-size: 72px; line-height: 1; margin-bottom: 8px; animation: float 3s ease-in-out infinite; }
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+
+  .logo-title {
+    font-size: clamp(2.4rem, 8vw, 3.8rem);
+    font-weight: 900;
+    color: var(--gold);
+    letter-spacing: -1px;
+    text-shadow: 3px 3px 0 #b8860b;
+  }
+  .logo-sub {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.85rem;
+    color: rgba(255,255,255,0.55);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  .start-card {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    box-shadow: var(--shadow);
+    width: 100%;
+    text-align: center;
+  }
+  .start-card h2 { font-size: 1.3rem; font-weight: 800; color: var(--ink); margin-bottom: 12px; }
+  .start-card p  { font-size: 0.95rem; color: var(--muted); line-height: 1.6; }
+
+  .rules-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    margin-top: 16px;
+  }
+  .rule-chip {
+    background: var(--paper);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--ink);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .rule-chip span { font-size: 1.3rem; }
+
+  /* ── BUTTON ── */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 14px 36px;
+    border: none; cursor: pointer;
+    border-radius: 50px;
+    font-family: 'Nunito', sans-serif;
+    font-size: 1.1rem; font-weight: 800;
+    transition: transform 0.12s, box-shadow 0.12s;
+    letter-spacing: 0.3px;
+  }
+  .btn:hover  { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,0.25); }
+  .btn:active { transform: translateY(0); }
+
+  .btn-start { background: var(--gold); color: var(--ink); box-shadow: 0 4px 0 #b8860b; }
+  .btn-play-again { background: var(--teal); color: #fff; box-shadow: 0 4px 0 #1a8c84; }
+
+  /* ── HUD ── */
+  .hud {
+    width: 100%; max-width: 640px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px;
+  }
+  .hud-score {
+    background: var(--gold);
+    border-radius: 50px;
+    padding: 8px 20px;
+    font-size: 1rem; font-weight: 800;
+    color: var(--ink);
+    min-width: 130px;
+    text-align: center;
+  }
+  .hud-score .score-num { font-size: 1.5rem; font-weight: 900; }
+
+  .progress-track {
+    flex: 1;
+    height: 14px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--teal), var(--gold));
+    border-radius: 99px;
+    transition: width 0.4s ease;
+  }
+
+  .hud-goal {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.78rem;
+    color: rgba(255,255,255,0.55);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  /* ── QUESTION CARD ── */
+  .question-card {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    padding: 28px 32px 24px;
+    box-shadow: var(--shadow);
+    width: 100%;
+    text-align: center;
+  }
+
+  .verb-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .verb-word {
+    font-size: clamp(2rem, 7vw, 3rem);
+    font-weight: 900;
+    color: var(--purple);
+    letter-spacing: -1px;
+    margin-bottom: 4px;
+  }
+  .verb-hint {
+    font-size: 0.88rem;
+    color: var(--muted);
+    font-style: italic;
+    margin-bottom: 6px;
+  }
+  .column-heads {
+    display: flex; justify-content: center; gap: 0;
+    margin-top: 10px;
+  }
+  .col-head {
+    flex: 1; max-width: 160px;
+    font-size: 0.75rem; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 1.5px;
+    color: var(--muted);
+    padding-bottom: 4px;
+    border-bottom: 2px solid var(--paper);
+  }
+
+  /* ── OPTIONS ── */
+  .options-list {
+    width: 100%;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .option-btn {
+    background: var(--card-bg);
+    border: 2.5px solid rgba(26,26,46,0.10);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    cursor: pointer;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 8px;
+    transition: border-color 0.15s, background 0.15s, transform 0.12s;
+    font-family: 'Nunito', sans-serif;
+    text-align: center;
+  }
+  .option-btn:hover:not(:disabled) {
+    border-color: var(--purple);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 14px rgba(124,92,191,0.18);
+  }
+  .option-btn:disabled { cursor: default; }
+
+  .option-cell {
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: var(--ink);
+    position: relative;
+  }
+  .option-cell::after {
+    content: '';
+    position: absolute; left: 50%; bottom: -4px;
+    transform: translateX(-50%);
+    width: 0; height: 2px;
+    background: var(--purple);
+    transition: width 0.15s;
+    border-radius: 2px;
+  }
+  .option-btn:hover:not(:disabled) .option-cell::after { width: 60%; }
+  .option-cell-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+
+  .option-btn.correct {
+    border-color: var(--correct);
+    background: #eafaf1;
+    animation: pulse-green 0.4s ease;
+  }
+  .option-btn.wrong {
+    border-color: var(--wrong);
+    background: #fdecea;
+    animation: shake 0.4s ease;
+  }
+  .option-btn.reveal {
+    border-color: var(--correct);
+    background: #eafaf1;
+  }
+
+  @keyframes pulse-green {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.03); }
+    100% { transform: scale(1); }
+  }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20%     { transform: translateX(-6px); }
+    60%     { transform: translateX(6px); }
+  }
+
+  /* ── FEEDBACK BANNER ── */
+  .feedback {
+    width: 100%;
+    border-radius: var(--radius);
+    padding: 14px 20px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.5;
+    display: none;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .feedback.visible { display: flex; }
+  .feedback.ok   { background: #d4efdf; color: #1a6b3a; }
+  .feedback.err  { background: #fce8e6; color: #a93226; }
+  .feedback-icon { font-size: 1.3rem; flex-shrink: 0; margin-top: 1px; }
+  .feedback-text { flex: 1; }
+
+  /* ── NEXT BTN ── */
+  .btn-next {
+    background: var(--purple);
+    color: #fff;
+    box-shadow: 0 4px 0 #5a3f9a;
+    padding: 12px 32px;
+    font-size: 1rem;
+    display: none;
+  }
+  .btn-next.visible { display: inline-flex; }
+
+  /* ── WIN SCREEN ── */
+  .win-card {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    padding: 36px 32px;
+    box-shadow: var(--shadow);
+    width: 100%;
+    text-align: center;
+  }
+  .win-trophy { font-size: 80px; animation: bounce 1s ease infinite alternate; }
+  @keyframes bounce { from{transform:translateY(0)} to{transform:translateY(-16px)} }
+
+  .win-title {
+    font-size: clamp(2rem, 7vw, 3rem);
+    font-weight: 900;
+    color: var(--accent);
+    margin: 12px 0 6px;
+    text-shadow: 2px 2px 0 #c0392b;
+  }
+  .win-sub { font-size: 1rem; color: var(--muted); margin-bottom: 20px; line-height: 1.6; }
+
+  .win-stats {
+    display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;
+    margin-bottom: 24px;
+  }
+  .stat-chip {
+    background: var(--paper);
+    border-radius: 10px;
+    padding: 12px 20px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .stat-chip .big { display: block; font-size: 1.8rem; font-weight: 900; color: var(--purple); }
+
+  /* ── DELTA FLASH ── */
+  #delta {
+    position: fixed;
+    font-family: 'Space Mono', monospace;
+    font-size: 1.5rem;
+    font-weight: 700;
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0;
+  }
+  #delta.plus  { color: var(--gold); }
+  #delta.minus { color: var(--wrong); }
+  #delta.show  { animation: flyUp 1s forwards; }
+  @keyframes flyUp {
+    0%   { opacity: 1; transform: translateY(0) scale(1.2); }
+    100% { opacity: 0; transform: translateY(-60px) scale(1); }
+  }
+
+  /* ── CONFETTI ── */
+  .confetti-piece {
+    position: fixed;
+    width: 10px; height: 14px;
+    top: -20px;
+    border-radius: 2px;
+    animation: confettiFall var(--dur2,2s) ease-in forwards;
+    z-index: 998;
+    pointer-events: none;
+  }
+  @keyframes confettiFall {
+    to { transform: translateY(105vh) rotate(720deg); opacity: 0; }
+  }
+
+  /* ── RESPONSIVE ── */
+  @media(max-width:480px) {
+    .start-card, .question-card, .win-card { padding: 20px 16px; }
+    .option-btn { padding: 12px 12px; }
+    .option-cell { font-size: 0.95rem; }
+    .rules-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div id="stars"></div>
+<div id="app">
+
+  <!-- START SCREEN -->
+  <div id="screen-start" class="screen active">
+    <div class="logo-zone">
+      <div class="logo-icon">📖</div>
+      <div class="logo-title">Verb Quest</div>
+      <div class="logo-sub">Irregular Verbs Challenge</div>
+    </div>
+
+    <div class="start-card">
+      <h2>How to play</h2>
+      <p>You'll see a verb in its infinitive form. Pick the correct <strong>Past Simple + Past Participle</strong> pair from three options.</p>
+      <div class="rules-grid">
+        <div class="rule-chip"><span>✅</span> Correct → <strong>+2 pts</strong></div>
+        <div class="rule-chip"><span>❌</span> Wrong → <strong>−2 pts</strong></div>
+        <div class="rule-chip"><span>🎯</span> Reach <strong>60 pts</strong> to win</div>
+        <div class="rule-chip"><span>💡</span> Wrong = explanation shown</div>
+      </div>
+    </div>
+
+    <button class="btn btn-start" onclick="startGame()">🚀 Start Game</button>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div id="screen-game" class="screen">
+    <div class="hud">
+      <div class="hud-score">
+        Score<br><span class="score-num" id="score-display">0</span>
+      </div>
+      <div style="flex:1; display:flex; flex-direction:column; gap:5px;">
+        <div class="progress-track">
+          <div class="progress-fill" id="progress-bar" style="width:0%"></div>
+        </div>
+        <div class="hud-goal">Goal: 60 pts</div>
+      </div>
+    </div>
+
+    <div class="question-card">
+      <div class="verb-label">Infinitive</div>
+      <div class="verb-word" id="verb-display">go</div>
+      <div class="verb-hint" id="verb-hint-display"></div>
+      <div class="column-heads">
+        <div class="col-head">Past Simple</div>
+        <div class="col-head">Past Participle</div>
+      </div>
+    </div>
+
+    <div class="options-list" id="options-container"></div>
+
+    <div class="feedback" id="feedback-box">
+      <div class="feedback-icon" id="feedback-icon"></div>
+      <div class="feedback-text" id="feedback-text"></div>
+    </div>
+
+    <button class="btn btn-next" id="next-btn" onclick="nextQuestion()">Next verb →</button>
+  </div>
+
+  <!-- WIN SCREEN -->
+  <div id="screen-win" class="screen">
+    <div class="win-card">
+      <div class="win-trophy">🏆</div>
+      <div class="win-title">You did it!</div>
+      <div class="win-sub" id="win-message">You mastered the irregular verbs and reached 60 points!</div>
+      <div class="win-stats">
+        <div class="stat-chip"><span class="big" id="win-score">60</span>Final Score</div>
+        <div class="stat-chip"><span class="big" id="win-correct">—</span>Correct</div>
+        <div class="stat-chip"><span class="big" id="win-wrong">—</span>Incorrect</div>
+      </div>
+      <button class="btn btn-play-again" onclick="startGame()">🔄 Play Again</button>
+    </div>
+  </div>
+
+</div>
+
+<div id="delta"></div>
+
+<script>
+// ── VERB DATA ──────────────────────────────────────────────────────────────────
+const VERBS = [
+  { inf:"be",      hint:"(to exist)",       ps:"was/were", pp:"been",      wrong:[["be","been"],["was/were","was/were"]] },
+  { inf:"begin",   hint:"(to start)",       ps:"began",    pp:"begun",     wrong:[["began","began"],["begun","begun"]] },
+  { inf:"break",   hint:"(to shatter)",     ps:"broke",    pp:"broken",    wrong:[["broken","broke"],["breaked","breaked"]] },
+  { inf:"bring",   hint:"(to carry here)",  ps:"brought",  pp:"brought",   wrong:[["brang","brung"],["bring","brought"]] },
+  { inf:"build",   hint:"(to construct)",   ps:"built",    pp:"built",     wrong:[["build","built"],["builded","builded"]] },
+  { inf:"buy",     hint:"(to purchase)",    ps:"bought",   pp:"bought",    wrong:[["buyed","buyed"],["buy","bought"]] },
+  { inf:"catch",   hint:"(to grab)",        ps:"caught",   pp:"caught",    wrong:[["catched","catched"],["caught","catch"]] },
+  { inf:"choose",  hint:"(to select)",      ps:"chose",    pp:"chosen",    wrong:[["choosed","choosed"],["chosen","chose"]] },
+  { inf:"come",    hint:"(to arrive)",      ps:"came",     pp:"come",      wrong:[["came","came"],["comed","come"]] },
+  { inf:"cut",     hint:"(to slice)",       ps:"cut",      pp:"cut",       wrong:[["cutted","cutted"],["cut","cuted"]] },
+  { inf:"do",      hint:"(to perform)",     ps:"did",      pp:"done",      wrong:[["done","did"],["doed","done"]] },
+  { inf:"draw",    hint:"(to sketch)",      ps:"drew",     pp:"drawn",     wrong:[["drawed","drawed"],["drew","drew"]] },
+  { inf:"drink",   hint:"(to swallow)",     ps:"drank",    pp:"drunk",     wrong:[["drank","drank"],["drunk","drank"]] },
+  { inf:"drive",   hint:"(to steer a car)", ps:"drove",    pp:"driven",    wrong:[["driven","drove"],["drived","driven"]] },
+  { inf:"eat",     hint:"(to consume food)",ps:"ate",      pp:"eaten",     wrong:[["ate","ate"],["eated","eaten"]] },
+  { inf:"fall",    hint:"(to drop down)",   ps:"fell",     pp:"fallen",    wrong:[["fallen","fell"],["felled","fallen"]] },
+  { inf:"feel",    hint:"(to sense)",       ps:"felt",     pp:"felt",      wrong:[["feeled","feeled"],["feel","felt"]] },
+  { inf:"find",    hint:"(to discover)",    ps:"found",    pp:"found",     wrong:[["finded","finded"],["found","find"]] },
+  { inf:"fly",     hint:"(to travel by air)",ps:"flew",    pp:"flown",     wrong:[["flown","flew"],["flyed","flown"]] },
+  { inf:"forget",  hint:"(to not remember)",ps:"forgot",   pp:"forgotten", wrong:[["forgotten","forgot"],["forgotted","forgotten"]] },
+  { inf:"get",     hint:"(to receive/become)",ps:"got",    pp:"got/gotten",wrong:[["got","got"],["getted","got"]] },
+  { inf:"give",    hint:"(to hand over)",   ps:"gave",     pp:"given",     wrong:[["given","gave"],["gived","given"]] },
+  { inf:"go",      hint:"(to move/travel)", ps:"went",     pp:"gone",      wrong:[["gone","went"],["goed","gone"]] },
+  { inf:"grow",    hint:"(to get bigger)",  ps:"grew",     pp:"grown",     wrong:[["grown","grew"],["growed","grown"]] },
+  { inf:"have",    hint:"(to possess)",     ps:"had",      pp:"had",       wrong:[["haved","had"],["had","have"]] },
+  { inf:"hear",    hint:"(to listen to)",   ps:"heard",    pp:"heard",     wrong:[["heard","hear"],["heared","heared"]] },
+  { inf:"hit",     hint:"(to strike)",      ps:"hit",      pp:"hit",       wrong:[["hitted","hit"],["hit","hitted"]] },
+  { inf:"hold",    hint:"(to grasp)",       ps:"held",     pp:"held",      wrong:[["holded","holded"],["hold","held"]] },
+  { inf:"keep",    hint:"(to retain)",      ps:"kept",     pp:"kept",      wrong:[["keeped","keeped"],["kept","keep"]] },
+  { inf:"know",    hint:"(to be aware of)", ps:"knew",     pp:"known",     wrong:[["knowed","known"],["known","knew"]] },
+  { inf:"lead",    hint:"(to guide)",       ps:"led",      pp:"led",       wrong:[["leaded","leaded"],["lead","led"]] },
+  { inf:"learn",   hint:"(to gain knowledge)",ps:"learnt", pp:"learnt",    wrong:[["learned","learnt"],["learnt","learn"]] },
+  { inf:"leave",   hint:"(to depart)",      ps:"left",     pp:"left",      wrong:[["leaved","leaved"],["left","leave"]] },
+  { inf:"let",     hint:"(to allow)",       ps:"let",      pp:"let",       wrong:[["letted","letted"],["let","letted"]] },
+  { inf:"lose",    hint:"(to not win/find)",ps:"lost",     pp:"lost",      wrong:[["losed","losed"],["lost","losed"]] },
+  { inf:"make",    hint:"(to create)",      ps:"made",     pp:"made",      wrong:[["maked","made"],["made","make"]] },
+  { inf:"meet",    hint:"(to encounter)",   ps:"met",      pp:"met",       wrong:[["meeted","meeted"],["met","meet"]] },
+  { inf:"pay",     hint:"(to give money)",  ps:"paid",     pp:"paid",      wrong:[["payed","payed"],["paid","pay"]] },
+  { inf:"put",     hint:"(to place)",       ps:"put",      pp:"put",       wrong:[["putted","putted"],["put","putted"]] },
+  { inf:"read",    hint:"(to look at text)",ps:"read",     pp:"read",      wrong:[["readed","readed"],["read","readed"]] },
+  { inf:"ride",    hint:"(to sit on & travel)",ps:"rode",  pp:"ridden",    wrong:[["ridden","rode"],["rided","ridden"]] },
+  { inf:"ring",    hint:"(to phone/toll)",  ps:"rang",     pp:"rung",      wrong:[["rung","rang"],["ringed","ringed"]] },
+  { inf:"rise",    hint:"(to go up)",       ps:"rose",     pp:"risen",     wrong:[["risen","rose"],["rised","risen"]] },
+  { inf:"run",     hint:"(to move fast)",   ps:"ran",      pp:"run",       wrong:[["run","ran"],["runned","run"]] },
+  { inf:"say",     hint:"(to speak words)", ps:"said",     pp:"said",      wrong:[["sayed","sayed"],["said","say"]] },
+  { inf:"see",     hint:"(to look at)",     ps:"saw",      pp:"seen",      wrong:[["seen","saw"],["sawed","seen"]] },
+  { inf:"sell",    hint:"(to trade for money)",ps:"sold",  pp:"sold",      wrong:[["selled","selled"],["sold","sell"]] },
+  { inf:"send",    hint:"(to dispatch)",    ps:"sent",     pp:"sent",      wrong:[["sended","sended"],["sent","send"]] },
+  { inf:"show",    hint:"(to display)",     ps:"showed",   pp:"shown",     wrong:[["shown","showed"],["showed","showed"]] },
+  { inf:"sing",    hint:"(to make music)",  ps:"sang",     pp:"sung",      wrong:[["sung","sang"],["singed","singed"]] },
+  { inf:"sit",     hint:"(to be seated)",   ps:"sat",      pp:"sat",       wrong:[["sit","sat"],["sitted","sitted"]] },
+  { inf:"sleep",   hint:"(to rest/slumber)",ps:"slept",    pp:"slept",     wrong:[["sleeped","sleeped"],["slept","sleep"]] },
+  { inf:"speak",   hint:"(to talk)",        ps:"spoke",    pp:"spoken",    wrong:[["spoken","spoke"],["speaked","spoken"]] },
+  { inf:"spend",   hint:"(to use time/money)",ps:"spent",  pp:"spent",     wrong:[["spended","spended"],["spent","spend"]] },
+  { inf:"stand",   hint:"(to be upright)",  ps:"stood",    pp:"stood",     wrong:[["standed","standed"],["stood","stand"]] },
+  { inf:"steal",   hint:"(to take illegally)",ps:"stole",  pp:"stolen",    wrong:[["stolen","stole"],["stealed","stolen"]] },
+  { inf:"swim",    hint:"(to move in water)",ps:"swam",    pp:"swum",      wrong:[["swum","swam"],["swimmed","swum"]] },
+  { inf:"take",    hint:"(to grab/receive)",ps:"took",     pp:"taken",     wrong:[["taken","took"],["taked","taken"]] },
+  { inf:"teach",   hint:"(to educate)",     ps:"taught",   pp:"taught",    wrong:[["teached","teached"],["taught","teach"]] },
+  { inf:"tell",    hint:"(to inform)",      ps:"told",     pp:"told",      wrong:[["telled","telled"],["told","tell"]] },
+  { inf:"think",   hint:"(to use your mind)",ps:"thought", pp:"thought",   wrong:[["thinked","thinked"],["thought","think"]] },
+  { inf:"throw",   hint:"(to toss/hurl)",   ps:"threw",    pp:"thrown",    wrong:[["thrown","threw"],["throwed","thrown"]] },
+  { inf:"understand",hint:"(to comprehend)",ps:"understood",pp:"understood",wrong:[["understanded","understanded"],["understood","understand"]] },
+  { inf:"wake",    hint:"(to stop sleeping)",ps:"woke",    pp:"woken",     wrong:[["woken","woke"],["waked","woken"]] },
+  { inf:"wear",    hint:"(to put on clothes)",ps:"wore",   pp:"worn",      wrong:[["worn","wore"],["weared","worn"]] },
+  { inf:"win",     hint:"(to be first)",    ps:"won",      pp:"won",       wrong:[["winned","winned"],["won","win"]] },
+  { inf:"write",   hint:"(to put words down)",ps:"wrote",  pp:"written",   wrong:[["written","wrote"],["writed","written"]] },
+];
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let score = 0;
+let correctCount = 0;
+let wrongCount = 0;
+let queue = [];
+let current = null;
+let answered = false;
+const GOAL = 60;
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function buildQueue() {
+  // Shuffle all verbs; we'll cycle if needed
+  return shuffle([...VERBS]);
+}
+
+function clamp(val, min, max) { return Math.max(min, Math.min(max, val)); }
+
+// ── SCREENS ───────────────────────────────────────────────────────────────────
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ── STARS ─────────────────────────────────────────────────────────────────────
+function buildStars() {
+  const container = document.getElementById('stars');
+  container.innerHTML = '';
+  for (let i = 0; i < 80; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    const size = Math.random() * 2.5 + 0.5;
+    s.style.cssText = `
+      width:${size}px; height:${size}px;
+      left:${Math.random()*100}%;
+      top:${Math.random()*100}%;
+      --dur:${(Math.random()*4+2).toFixed(1)}s;
+      animation-delay:${(Math.random()*5).toFixed(1)}s;
+    `;
+    container.appendChild(s);
+  }
+}
+
+// ── GAME START ────────────────────────────────────────────────────────────────
+function startGame() {
+  score = 0; correctCount = 0; wrongCount = 0;
+  queue = buildQueue();
+  updateHUD();
+  showScreen('screen-game');
+  loadQuestion();
+}
+
+// ── QUESTION ──────────────────────────────────────────────────────────────────
+function loadQuestion() {
+  answered = false;
+
+  if (queue.length === 0) queue = buildQueue();
+  current = queue.pop();
+
+  document.getElementById('verb-display').textContent = current.inf;
+  document.getElementById('verb-hint-display').textContent = current.hint;
+
+  // Hide feedback & next button
+  const fb = document.getElementById('feedback-box');
+  fb.className = 'feedback';
+  document.getElementById('next-btn').classList.remove('visible');
+
+  // Build 3 options: correct + 2 wrong (shuffled)
+  const wrongPairs = shuffle(current.wrong).slice(0, 2);
+  const correctOpt = { ps: current.ps, pp: current.pp, correct: true };
+  const options = shuffle([
+    correctOpt,
+    { ps: wrongPairs[0][0], pp: wrongPairs[0][1], correct: false },
+    { ps: wrongPairs[1][0], pp: wrongPairs[1][1], correct: false },
+  ]);
+
+  const container = document.getElementById('options-container');
+  container.innerHTML = '';
+  options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.innerHTML = `
+      <div>
+        <div class="option-cell-label">Past Simple</div>
+        <div class="option-cell">${opt.ps}</div>
+      </div>
+      <div>
+        <div class="option-cell-label">Past Participle</div>
+        <div class="option-cell">${opt.pp}</div>
+      </div>
+    `;
+    btn.addEventListener('click', () => handleAnswer(opt.correct, btn, i));
+    container.appendChild(btn);
+  });
+}
+
+// ── ANSWER ────────────────────────────────────────────────────────────────────
+function handleAnswer(isCorrect, btn, idx) {
+  if (answered) return;
+  answered = true;
+
+  const allBtns = document.querySelectorAll('.option-btn');
+  allBtns.forEach(b => b.disabled = true);
+
+  const fb = document.getElementById('feedback-box');
+  const fbIcon = document.getElementById('feedback-icon');
+  const fbText = document.getElementById('feedback-text');
+
+  if (isCorrect) {
+    score += 2;
+    correctCount++;
+    btn.classList.add('correct');
+    fb.className = 'feedback ok visible';
+    fbIcon.textContent = '🎉';
+    fbText.textContent = `Well done! "${current.inf}" → Past Simple: ${current.ps} | Past Participle: ${current.pp}`;
+    showDelta('+2', true, btn);
+  } else {
+    score = Math.max(0, score - 2); // score can't go below 0
+    wrongCount++;
+    btn.classList.add('wrong');
+    // Highlight correct answer
+    allBtns.forEach(b => {
+      const psCell = b.querySelectorAll('.option-cell')[0].textContent.trim();
+      if (psCell === current.ps) b.classList.add('reveal');
+    });
+    fb.className = 'feedback err visible';
+    fbIcon.textContent = '💡';
+    fbText.innerHTML = `Not quite! The correct forms of "<strong>${current.inf}</strong>" are:<br>
+      Past Simple: <strong>${current.ps}</strong> &nbsp;|&nbsp; Past Participle: <strong>${current.pp}</strong>`;
+    showDelta('-2', false, btn);
+  }
+
+  updateHUD();
+
+  if (score >= GOAL) {
+    setTimeout(showWin, 900);
+  } else {
+    document.getElementById('next-btn').classList.add('visible');
+  }
+}
+
+// ── NEXT ──────────────────────────────────────────────────────────────────────
+function nextQuestion() {
+  loadQuestion();
+}
+
+// ── HUD ───────────────────────────────────────────────────────────────────────
+function updateHUD() {
+  document.getElementById('score-display').textContent = score;
+  const pct = clamp((score / GOAL) * 100, 0, 100);
+  document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+// ── DELTA FLASH ───────────────────────────────────────────────────────────────
+function showDelta(text, plus, refEl) {
+  const el = document.getElementById('delta');
+  el.className = '';
+  el.textContent = text;
+  const rect = refEl.getBoundingClientRect();
+  el.style.left = (rect.left + rect.width / 2 - 20) + 'px';
+  el.style.top  = (rect.top + window.scrollY - 10) + 'px';
+  void el.offsetWidth;
+  el.className = plus ? 'plus show' : 'minus show';
+  setTimeout(() => el.className = '', 1100);
+}
+
+// ── WIN ───────────────────────────────────────────────────────────────────────
+function showWin() {
+  document.getElementById('win-score').textContent = score;
+  document.getElementById('win-correct').textContent = correctCount;
+  document.getElementById('win-wrong').textContent = wrongCount;
+  const acc = correctCount + wrongCount > 0
+    ? Math.round((correctCount / (correctCount + wrongCount)) * 100)
+    : 100;
+  document.getElementById('win-message').textContent =
+    `You reached ${score} points with ${acc}% accuracy. Excellent work! 🌟`;
+  showScreen('screen-win');
+  launchConfetti();
+}
+
+// ── CONFETTI ──────────────────────────────────────────────────────────────────
+function launchConfetti() {
+  const colours = ['#f7b731','#e84855','#2ec4b6','#7c5cbf','#fff','#a8e6cf'];
+  for (let i = 0; i < 80; i++) {
+    setTimeout(() => {
+      const p = document.createElement('div');
+      p.className = 'confetti-piece';
+      p.style.cssText = `
+        left: ${Math.random() * 100}vw;
+        background: ${colours[Math.floor(Math.random() * colours.length)]};
+        transform: rotate(${Math.random() * 360}deg);
+        --dur2: ${(Math.random() * 1.5 + 1.5).toFixed(1)}s;
+        animation-delay: 0s;
+      `;
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), 3500);
+    }, i * 30);
+  }
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+buildStars();
+</script>
+</body>
+</html>
